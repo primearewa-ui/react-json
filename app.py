@@ -2,7 +2,7 @@ import os
 import logging
 import asyncio
 from flask import Flask, request, jsonify
-from telegram import Bot, Update, ReactionTypeEmoji
+from telegram import Bot, Update
 from telegram.ext import Application, CommandHandler, MessageHandler, filters
 
 # Logging setup
@@ -20,7 +20,7 @@ if not BOT_TOKEN:
 # Global reaction count (default: 1)
 reaction_count = 1
 
-# Create the Application (correct way for v20+)
+# Create the Application
 application = Application.builder().token(BOT_TOKEN).build()
 
 # Handlers
@@ -41,7 +41,12 @@ async def react_to_message(update: Update, context) -> None:
     if update.message and update.message.chat.type in ["group", "supergroup"]:
         for _ in range(reaction_count):
             try:
-                await update.message.set_reaction(reaction=ReactionTypeEmoji("👍"))
+                # Use the raw API method instead of ReactionTypeEmoji
+                await context.bot.set_message_reaction(
+                    chat_id=update.message.chat_id,
+                    message_id=update.message.message_id,
+                    reaction=[{"type": "emoji", "emoji": "👍"}]
+                )
             except Exception as e:
                 logger.error(f"Reaction failed: {e}")
                 await asyncio.sleep(0.5)
@@ -76,7 +81,6 @@ async def set_webhook():
         if not vercel_url:
             return "VERCEL_URL not set. Go set it, you moron.", 400
         
-        # Construct the full webhook URL
         webhook_url = f"https://{vercel_url}/webhook"
         
         # Delete existing webhook first
